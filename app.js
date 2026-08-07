@@ -698,6 +698,13 @@ function tryUnlock() {
 }
 document.getElementById("unlockBtn").addEventListener("click", tryUnlock);
 document.getElementById("lockInput").addEventListener("keydown", (e) => { if (e.key === "Enter") tryUnlock(); });
+document.getElementById("lockToggle").addEventListener("click", () => {
+  const inp = document.getElementById("lockInput");
+  const show = inp.type === "password";
+  inp.type = show ? "text" : "password";
+  document.getElementById("lockToggle").textContent = show ? "🙈" : "👁️";
+  inp.focus();
+});
 
 document.getElementById("lockBtn").addEventListener("click", () => {
   const pw = prompt(t("lockSetNew"));

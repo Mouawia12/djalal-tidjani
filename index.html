@@ -7,15 +7,25 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- ===== Lock screen ===== -->
+  <!-- ===== Login screen ===== -->
   <div id="lockScreen" class="lock-screen" hidden>
+    <div class="lock-bg" aria-hidden="true">
+      <span class="lock-orb orb1"></span>
+      <span class="lock-orb orb2"></span>
+      <span class="lock-orb orb3"></span>
+    </div>
     <div class="lock-box">
-      <span class="lock-emoji">🔒</span>
-      <h2 data-i18n="lockTitle">الموقع مقفل</h2>
+      <div class="lock-badge"><span class="lock-car">🚗</span></div>
+      <h2 class="lock-brand">China Cars</h2>
       <p class="lock-sub" data-i18n="lockPrompt">أدخل كلمة المرور</p>
-      <input id="lockInput" type="password" autocomplete="off" />
+      <div class="lock-field">
+        <span class="lock-ic">🔒</span>
+        <input id="lockInput" type="password" autocomplete="current-password" data-i18n-ph="lockPrompt" />
+        <button type="button" id="lockToggle" class="lock-eye" aria-label="show/hide password">👁️</button>
+      </div>
       <p id="lockError" class="lock-error" hidden data-i18n="lockWrong">كلمة مرور خاطئة</p>
-      <button id="unlockBtn" class="btn btn-primary" data-i18n="unlock">فتح</button>
+      <button id="unlockBtn" class="btn btn-primary lock-submit" data-i18n="unlock">فتح</button>
+      <p class="lock-foot" data-i18n="appSub">إدارة استيراد السيارات من الصين</p>
     </div>
   </div>
 
