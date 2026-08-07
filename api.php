@@ -18,20 +18,22 @@ header("Content-Type: application/json; charset=utf-8");
 header("X-Content-Type-Options: nosniff");
 /* Served from the same domain as the front-end, so no CORS is needed. */
 
-/* ---------- DB config (change on the server) ---------- */
+/* ---------- Defaults (XAMPP local) ---------- */
 $DB_HOST = "127.0.0.1";
 $DB_PORT = "3306";
 $DB_USER = "root";
-$DB_PASS = "";            // XAMPP default; set the real value on the server
+$DB_PASS = "";            // XAMPP default
 $DB_NAME = "chinacars";
-
-/* ---------- Login password (change on the server) ----------
-   Best practice: keep the real password OUT of git by creating
-   an untracked file `auth.config.php` next to this one:
-       <?php $AUTH_PASSWORD = "your-strong-password";
-   It overrides the default below. */
 $AUTH_PASSWORD = "changeme";
-$cfg = __DIR__ . "/auth.config.php";
+
+/* ---------- Server overrides (kept OUT of git) ----------
+   On the server, create an untracked file `config.local.php` next to this
+   one to set the real values — a future `git pull` will never touch it:
+       <?php
+       $DB_HOST = "127.0.0.1"; $DB_USER = "chinacars_user";
+       $DB_PASS = "…"; $DB_NAME = "chinacars";
+       $AUTH_PASSWORD = "your-strong-password"; */
+$cfg = __DIR__ . "/config.local.php";
 if (is_file($cfg)) { include $cfg; }
 
 function fail($msg, $code = 500) {
