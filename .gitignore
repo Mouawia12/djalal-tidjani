@@ -2,3 +2,4 @@
 node_modules/
 *.log
 chinacars-backup.json
+auth.config.php

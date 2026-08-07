@@ -13,6 +13,7 @@ const LOCK_KEY = "chinacars.lock";
    back to localStorage so nothing breaks. */
 const API_URL = "api.php";
 let dbOnline = false;
+let serverAuth = false;   // true when a PHP/MySQL backend with login is reachable
 
 /* ---------- Safe storage (never crash if localStorage is blocked) ---------- */
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -72,7 +73,7 @@ const I18N = {
     repPaidVsRemain: "المدفوع مقابل الباقي", repMonthly: "الربح الشهري حسب تاريخ الوصول",
     repNoDates: "أضف «تاريخ الوصول» للصفقات لعرض الربح الشهري.", repNoData: "لا توجد بيانات كافية.",
     lockTitle: "الموقع مقفل", lockPrompt: "أدخل كلمة المرور", unlock: "فتح",
-    lockWrong: "كلمة مرور خاطئة", setLock: "كلمة المرور",
+    lockWrong: "كلمة مرور خاطئة", setLock: "كلمة المرور", logout: "خروج",
     lockSetNew: "أدخل كلمة مرور جديدة (اتركها فارغة لإزالة القفل):",
     lockConfirm: "أعد إدخال كلمة المرور للتأكيد:",
     lockMismatch: "كلمتا المرور غير متطابقتين.", lockSaved: "تم حفظ كلمة المرور.",
@@ -106,7 +107,7 @@ const I18N = {
     repPaidVsRemain: "Payé vs Reste", repMonthly: "Bénéfice mensuel par date d'arrivée",
     repNoDates: "Ajoutez la « date d'arrivée » pour voir le bénéfice mensuel.", repNoData: "Données insuffisantes.",
     lockTitle: "Application verrouillée", lockPrompt: "Entrez le mot de passe", unlock: "Déverrouiller",
-    lockWrong: "Mot de passe incorrect", setLock: "Mot de passe",
+    lockWrong: "Mot de passe incorrect", setLock: "Mot de passe", logout: "Déconnexion",
     lockSetNew: "Nouveau mot de passe (vide pour retirer le verrou) :",
     lockConfirm: "Confirmez le mot de passe :",
     lockMismatch: "Les mots de passe ne correspondent pas.", lockSaved: "Mot de passe enregistré.",
@@ -164,6 +165,25 @@ async function apiDelete(id) {
   try {
     await fetch(API_URL + "?id=" + encodeURIComponent(id), { method: "DELETE" });
   } catch (e) { dbOnline = false; setDbBadge(false); }
+}
+/* ---------- Auth (server session) ---------- */
+async function apiLogin(password) {
+  try {
+    const res = await fetch(API_URL, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "login", password }),
+    });
+    const j = await res.json().catch(() => ({ ok: false }));
+    return res.ok && j.ok === true;
+  } catch (e) { return false; }
+}
+async function apiLogout() {
+  try {
+    await fetch(API_URL, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "logout" }),
+    });
+  } catch (e) { /* ignore */ }
 }
 /* Pull from MySQL on startup. First run migrates local/seed data into the DB. */
 async function syncFromDB() {
@@ -687,14 +707,21 @@ function unlockApp() {
   renderAll();
   syncFromDB();
 }
-function tryUnlock() {
+async function tryUnlock() {
   const val = document.getElementById("lockInput").value;
-  if (hashStr(val) === getLockHash()) { document.getElementById("lockError").hidden = true; unlockApp(); }
+  const ok = serverAuth ? await apiLogin(val) : (hashStr(val) === getLockHash());
+  if (ok) { document.getElementById("lockError").hidden = true; unlockApp(); }
   else {
     const err = document.getElementById("lockError"); err.hidden = false;
     const box = document.querySelector(".lock-box");
     box.classList.remove("lock-shake"); void box.offsetWidth; box.classList.add("lock-shake");
   }
+}
+/* Turn the header's lock button into a "logout" button in server mode. */
+function markLogout() {
+  const b = document.getElementById("lockBtn");
+  b.dataset.i18n = "logout";
+  b.textContent = t("logout");
 }
 document.getElementById("unlockBtn").addEventListener("click", tryUnlock);
 document.getElementById("lockInput").addEventListener("keydown", (e) => { if (e.key === "Enter") tryUnlock(); });
@@ -707,6 +734,7 @@ document.getElementById("lockToggle").addEventListener("click", () => {
 });
 
 document.getElementById("lockBtn").addEventListener("click", () => {
+  if (serverAuth) { apiLogout().then(() => location.reload()); return; }
   const pw = prompt(t("lockSetNew"));
   if (pw === null) return;
   if (pw === "") { lsRemove(LOCK_KEY); alert(t("lockRemoved")); return; }
@@ -717,7 +745,31 @@ document.getElementById("lockBtn").addEventListener("click", () => {
   alert(t("lockSaved"));
 });
 
-/* ---------- Init ---------- */
-applyLang();
-if (getLockHash()) showLock();
-else unlockApp();
+/* ---------- Init ----------
+   Detects the backend: if api.php answers, use real server login.
+   401  -> show the login page.
+   200 + JSON -> already logged in (session cookie), open the app.
+   anything else (no PHP / opened as file://) -> local dev mode. */
+async function boot() {
+  applyLang();
+  try {
+    const res = await fetch(API_URL, { cache: "no-store" });
+    if (res.status === 401) { serverAuth = true; setDbBadge(false); markLogout(); showLock(); return; }
+    if (res.ok) {
+      const j = await res.json();               // throws if api.php isn't executed (raw PHP)
+      if (j && j.ok) {
+        serverAuth = true; dbOnline = true;
+        deals = j.deals || []; save();
+        setDbBadge(true); markLogout();
+        lockScreen.hidden = true; appEl.hidden = false; renderAll();
+        return;
+      }
+    }
+    throw new Error("no-backend");
+  } catch (e) {
+    serverAuth = false;                          // local dev fallback (localStorage)
+    setDbBadge(false);
+    if (getLockHash()) showLock(); else unlockApp();
+  }
+}
+boot();

@@ -1,32 +1,72 @@
 <?php
 /* =========================================================
-   China Cars — MySQL API (XAMPP / PHP + MySQL)
+   China Cars — MySQL API + session login (XAMPP / server)
    - Auto-creates the database and table on first run.
+   - Real auth: the app's login page posts the password here;
+     a PHP session cookie then guards every data request.
    - Endpoints:
-       GET    api.php            -> { ok:true, deals:[...] }
-       POST   api.php  {action:"upsert", deal:{...}}   -> save/update one
-       POST   api.php  {action:"bulk",   deals:[...]}  -> save/update many
-       DELETE api.php?id=<id>    -> delete one
-   Storage: MySQL. No external account needed.
+       POST   api.php  {action:"login",  password:"…"}  -> start session
+       POST   api.php  {action:"logout"}                -> end session
+       GET    api.php                                   -> { ok, deals:[…] }   (auth required)
+       POST   api.php  {action:"upsert", deal:{…}}      -> save one            (auth required)
+       POST   api.php  {action:"bulk",   deals:[…]}     -> save many           (auth required)
+       DELETE api.php?id=<id>                           -> delete one          (auth required)
    ========================================================= */
 
-/* ---------- Config (XAMPP defaults) ---------- */
+session_start();
+header("Content-Type: application/json; charset=utf-8");
+header("X-Content-Type-Options: nosniff");
+/* Served from the same domain as the front-end, so no CORS is needed. */
+
+/* ---------- DB config (change on the server) ---------- */
 $DB_HOST = "127.0.0.1";
 $DB_PORT = "3306";
 $DB_USER = "root";
-$DB_PASS = "";            // XAMPP root has no password by default
+$DB_PASS = "";            // XAMPP default; set the real value on the server
 $DB_NAME = "chinacars";
 
-header("Content-Type: application/json; charset=utf-8");
-header("Access-Control-Allow-Origin: *");
-header("Access-Control-Allow-Methods: GET, POST, DELETE, OPTIONS");
-header("Access-Control-Allow-Headers: Content-Type");
-if ($_SERVER["REQUEST_METHOD"] === "OPTIONS") { http_response_code(204); exit; }
+/* ---------- Login password (change on the server) ----------
+   Best practice: keep the real password OUT of git by creating
+   an untracked file `auth.config.php` next to this one:
+       <?php $AUTH_PASSWORD = "your-strong-password";
+   It overrides the default below. */
+$AUTH_PASSWORD = "changeme";
+$cfg = __DIR__ . "/auth.config.php";
+if (is_file($cfg)) { include $cfg; }
 
 function fail($msg, $code = 500) {
   http_response_code($code);
   echo json_encode(["ok" => false, "error" => $msg]);
   exit;
+}
+function requireAuth() {
+  if (empty($_SESSION["ok"])) fail("auth", 401);
+}
+
+/* ---------- Handle auth actions before touching the DB ---------- */
+$method = $_SERVER["REQUEST_METHOD"];
+$body = null;
+if ($method === "POST") {
+  $body = json_decode(file_get_contents("php://input"), true);
+  if (!is_array($body)) fail("bad_json", 400);
+  $action = $body["action"] ?? "upsert";
+
+  if ($action === "login") {
+    $pw = (string)($body["password"] ?? "");
+    if ($pw !== "" && hash_equals((string)$AUTH_PASSWORD, $pw)) {
+      $_SESSION["ok"] = true;
+      echo json_encode(["ok" => true]);
+    } else {
+      fail("bad_credentials", 401);
+    }
+    exit;
+  }
+  if ($action === "logout") {
+    $_SESSION = [];
+    session_destroy();
+    echo json_encode(["ok" => true]);
+    exit;
+  }
 }
 
 /* ---------- Connect + provision DB/table ---------- */
@@ -58,7 +98,7 @@ try {
 }
 
 /* ---------- Helpers: map between JS (camelCase) and DB (snake_case) ---------- */
-function d($v) { $v = trim((string)$v); return $v === "" ? null : $v; }   // date -> NULL if empty
+function d($v) { $v = trim((string)$v); return $v === "" ? null : $v; }
 function n($v) { return is_numeric($v) ? 0 + $v : 0; }
 
 function rowToDeal($r) {
@@ -105,22 +145,18 @@ function upsertDeal($pdo, $x) {
   ]);
 }
 
-/* ---------- Router ---------- */
-$method = $_SERVER["REQUEST_METHOD"];
-
+/* ---------- Data router (all require a valid session) ---------- */
 try {
   if ($method === "GET") {
+    requireAuth();
     $rows = $pdo->query("SELECT * FROM deals ORDER BY created_at DESC, id DESC")->fetchAll();
     echo json_encode(["ok" => true, "deals" => array_map("rowToDeal", $rows)]);
     exit;
   }
 
   if ($method === "POST") {
-    $raw = file_get_contents("php://input");
-    $body = json_decode($raw, true);
-    if (!is_array($body)) fail("bad_json", 400);
+    requireAuth();
     $action = $body["action"] ?? "upsert";
-
     if ($action === "upsert") {
       if (empty($body["deal"]["id"])) fail("missing_id", 400);
       upsertDeal($pdo, $body["deal"]);
@@ -140,6 +176,7 @@ try {
   }
 
   if ($method === "DELETE") {
+    requireAuth();
     $id = $_GET["id"] ?? "";
     if ($id === "") fail("missing_id", 400);
     $st = $pdo->prepare("DELETE FROM deals WHERE id = :id");
