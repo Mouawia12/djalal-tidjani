@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>China Cars — إدارة استيراد السيارات</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- ===== Lock screen ===== -->
+  <div id="lockScreen" class="lock-screen" hidden>
+    <div class="lock-box">
+      <span class="lock-emoji">🔒</span>
+      <h2 data-i18n="lockTitle">الموقع مقفل</h2>
+      <p class="lock-sub" data-i18n="lockPrompt">أدخل كلمة المرور</p>
+      <input id="lockInput" type="password" autocomplete="off" />
+      <p id="lockError" class="lock-error" hidden data-i18n="lockWrong">كلمة مرور خاطئة</p>
+      <button id="unlockBtn" class="btn btn-primary" data-i18n="unlock">فتح</button>
+    </div>
+  </div>
+
+  <div id="app" hidden>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-logo">🚗</span>
+      <div>
+        <h1 class="brand-title" data-i18n="appTitle">China Cars</h1>
+        <p class="brand-sub" data-i18n="appSub">إدارة استيراد السيارات من الصين</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="dbBadge" class="db-badge db-off" title="">● محلي</span>
+      <button id="langToggle" class="btn btn-ghost" type="button">FR</button>
+      <button id="lockBtn" class="btn btn-ghost" type="button" title="قفل" data-i18n="setLock">قفل</button>
+      <button id="exportBtn" class="btn btn-ghost" type="button" data-i18n="export">تصدير</button>
+      <button id="importBtn" class="btn btn-ghost" type="button" data-i18n="import">استيراد</button>
+      <input id="importFile" type="file" accept=".json" hidden />
+      <button id="addBtn" class="btn btn-primary" type="button">
+        <span class="plus">+</span><span data-i18n="addDeal">إضافة صفقة</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ===== Stat cards ===== -->
+    <section class="stats" id="stats"></section>
+
+    <!-- ===== Tabs ===== -->
+    <nav class="tabs">
+      <button class="tab tab-active" data-view="deals" data-i18n="navDeals">الصفقات</button>
+      <button class="tab" data-view="debts" data-i18n="navDebts">الديون</button>
+      <button class="tab" data-view="reports" data-i18n="navReports">التقارير</button>
+    </nav>
+
+    <!-- ===== View: Deals ===== -->
+    <section id="view-deals">
+      <div class="toolbar">
+        <div class="search-wrap">
+          <span class="search-icon">🔎</span>
+          <input id="search" type="search" data-i18n-ph="searchPh" placeholder="بحث بالاسم أو السيارة..." />
+        </div>
+        <div class="filters">
+          <button class="chip chip-active" data-filter="all" data-i18n="fAll">الكل</button>
+          <button class="chip" data-filter="paid" data-i18n="fPaid">مدفوعة</button>
+          <button class="chip" data-filter="due" data-i18n="fDue">عليها ديون</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="deals" id="dealsTable">
+          <thead>
+            <tr>
+              <th data-sort="name" data-i18n="cName">الاسم</th>
+              <th data-sort="car" data-i18n="cCar">السيارة</th>
+              <th data-sort="status" data-i18n="cStatus">الحالة</th>
+              <th class="num" data-sort="priceUSD" data-i18n="cPriceUSD">سعر الشراء $</th>
+              <th class="num" data-sort="shipUSD" data-i18n="cShip">الشحن $</th>
+              <th class="num" data-sort="totalUSD" data-i18n="cTotalUSD">الإجمالي $</th>
+              <th class="num" data-sort="rate" data-i18n="cRate">الصرف</th>
+              <th class="num" data-sort="buyDZD" data-i18n="cBuyDZD">سعر الشراء دج</th>
+              <th class="num" data-sort="sellDZD" data-i18n="cSellDZD">سعر البيع دج</th>
+              <th class="num" data-sort="paidDZD" data-i18n="cPaid">المدفوع دج</th>
+              <th class="num" data-sort="remainDZD" data-i18n="cRemain">الباقي دج</th>
+              <th class="num" data-sort="profitDZD" data-i18n="cProfit">الربح دج</th>
+              <th data-i18n="cActions">إجراءات</th>
+            </tr>
+          </thead>
+          <tbody id="dealsBody"></tbody>
+        </table>
+        <div id="emptyState" class="empty" hidden>
+          <span class="empty-emoji">📭</span>
+          <p data-i18n="emptyMsg">لا توجد صفقات مطابقة.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== View: Debts ===== -->
+    <section id="view-debts" hidden>
+      <div id="debtBanner" class="debt-banner"></div>
+      <div class="table-wrap">
+        <table class="deals" id="debtsTable">
+          <thead>
+            <tr>
+              <th data-i18n="cName">الاسم</th>
+              <th data-i18n="cPhone">رقم الهاتف</th>
+              <th data-i18n="cCar">السيارة</th>
+              <th class="num" data-i18n="cSellDZD">سعر البيع دج</th>
+              <th class="num" data-i18n="cPaid">المدفوع دج</th>
+              <th class="num" data-i18n="cRemain">الباقي دج</th>
+              <th data-i18n="cActions">إجراءات</th>
+            </tr>
+          </thead>
+          <tbody id="debtsBody"></tbody>
+        </table>
+        <div id="debtsEmpty" class="empty" hidden>
+          <span class="empty-emoji">✅</span>
+          <p data-i18n="noDebts">لا توجد ديون — كل الزبائن سدّدوا.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== View: Reports ===== -->
+    <section id="view-reports" hidden>
+      <div class="reports-grid" id="reportsGrid"></div>
+    </section>
+  </main>
+  </div>
+
+  <!-- ===== Deal modal ===== -->
+  <div id="modal" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h2 id="modalTitle" data-i18n="addDeal">إضافة صفقة</h2>
+        <button id="closeModal" class="icon-btn" type="button" aria-label="close">✕</button>
+      </div>
+      <form id="dealForm" class="modal-body">
+        <input type="hidden" id="f_id" />
+        <div class="grid">
+          <label class="field">
+            <span data-i18n="cName">الاسم</span>
+            <input id="f_name" required />
+          </label>
+          <label class="field">
+            <span data-i18n="cCar">السيارة</span>
+            <input id="f_car" required />
+          </label>
+          <label class="field">
+            <span data-i18n="cPhone">رقم الهاتف</span>
+            <input id="f_phone" type="tel" inputmode="tel" dir="ltr" />
+          </label>
+          <label class="field">
+            <span data-i18n="cStatus">الحالة</span>
+            <select id="f_status">
+              <option value="ordered" data-i18n="stOrdered">مطلوبة</option>
+              <option value="shipped" data-i18n="stShipped">قيد الشحن</option>
+              <option value="arrived" data-i18n="stArrived">وصلت</option>
+              <option value="delivered" data-i18n="stDelivered">مُسلّمة</option>
+            </select>
+          </label>
+          <label class="field">
+            <span data-i18n="cOrderDate">تاريخ الطلب</span>
+            <input id="f_orderDate" type="date" dir="ltr" />
+          </label>
+          <label class="field">
+            <span data-i18n="cArrivalDate">تاريخ الوصول</span>
+            <input id="f_arrivalDate" type="date" dir="ltr" />
+          </label>
+          <label class="field">
+            <span data-i18n="cPriceUSD">سعر الشراء $</span>
+            <input id="f_priceUSD" type="number" step="0.01" min="0" required />
+          </label>
+          <label class="field">
+            <span data-i18n="cShip">الشحن $</span>
+            <input id="f_shipUSD" type="number" step="0.01" min="0" value="0" />
+          </label>
+          <label class="field">
+            <span data-i18n="cRate">سعر الصرف (دج/$)</span>
+            <input id="f_rate" type="number" step="0.01" min="0" required />
+          </label>
+          <label class="field">
+            <span data-i18n="cSellDZD">سعر البيع دج</span>
+            <input id="f_sellDZD" type="number" step="1" min="0" required />
+          </label>
+          <label class="field">
+            <span data-i18n="cPaid">المبلغ المدفوع دج</span>
+            <input id="f_paidDZD" type="number" step="1" min="0" value="0" />
+          </label>
+        </div>
+
+        <div class="calc" id="calcPreview"></div>
+
+        <div class="modal-foot">
+          <button type="button" id="cancelBtn" class="btn btn-ghost" data-i18n="cancel">إلغاء</button>
+          <button type="submit" class="btn btn-primary" data-i18n="save">حفظ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
